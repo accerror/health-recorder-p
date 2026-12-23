@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3 mb-4">
+        <div class="list-group">
+            <a href="{{ url_for('admin_home') }}" class="list-group-item list-group-item-action">🏠 管理首页</a>
+            <a href="{{ url_for('admin_users') }}" class="list-group-item list-group-item-action">👥 用户 / 令牌</a>
+            <a href="{{ url_for('admin_medicines') }}" class="list-group-item list-group-item-action">💊 药品管理</a>
+            <a href="{{ url_for('admin_records') }}" class="list-group-item list-group-item-action">📋 健康记录</a>
+        </div>
+    </div>
+    <div class="col-md-9">
+        {% block admin_content %}{% endblock %}
+    </div>
+</div>
+<div class="text-center text-muted mt-4" style="font-size:0.85rem">© 2026 元夜创意　·　health-recorder 服务端 v1.10</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<h3 class="mb-3">管理后台</h3>
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">👥 用户 / 令牌</h5>
+                <p class="card-text">建用户、发 App 令牌、看令牌、编辑 / 删除用户。</p>
+                <p class="text-muted mb-2">现有 {{ stats.users }} 个账号</p>
+                <a href="{{ url_for('admin_users') }}" class="btn btn-primary">进去</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">💊 药品管理</h5>
+                <p class="card-text">加药 / 改药；可以整段粘贴微信扫出来的药品页，自动填。</p>
+                <p class="text-muted mb-2">现有 {{ stats.medicines }} 种药</p>
+                <a href="{{ url_for('admin_medicines') }}" class="btn btn-primary">进去</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">📋 健康记录</h5>
+                <p class="card-text">全部用户的血压 / 血糖记录，可按人、按日期筛、能翻页；筛完可导出当前这批。</p>
+                <p class="text-muted mb-2">共 {{ stats.records }} 条</p>
+                <a href="{{ url_for('admin_records') }}" class="btn btn-primary">进去</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

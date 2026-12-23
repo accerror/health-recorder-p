@@ -1,0 +1,122 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<h3 class="mb-3">用户 / 令牌</h3>
+
+{% if result %}
+<div class="card mb-3">
+    <div class="card-header bg-success text-white">{{ '建好了' if result.kind == 'create' else '令牌已生成' }}</div>
+    <div class="card-body">
+        <div>用户：{{ result.real_name }}（{{ result.username }}）</div>
+        {% if result.password %}
+        <div class="mt-2">初始密码：<b>{{ result.password }}</b></div>
+        <div class="form-text">这是网页登录用的密码（平时用不到），记下来。忘了没关系——令牌不用密码，随时能在这页重新生成。</div>
+        {% endif %}
+        <div class="mt-3">令牌（复制这一整串）：</div>
+        <pre style="white-space:pre-wrap;word-break:break-all;background:#eef6f2;border:1px dashed #16695a;border-radius:8px;padding:12px;font-size:1rem">{{ result.token }}</pre>
+        <div class="form-text">设备名：{{ result.device }}<br>
+        App 里：顶部「⚙ 服务器」→ 地址填到端口为止，令牌填上面这串 → 先点「测试连接」→ 保存。</div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card mb-3">
+    <div class="card-header bg-info text-white">新建用户（顺手把令牌发了）</div>
+    <div class="card-body">
+        <form method="post" class="row g-2">
+            <input type="hidden" name="action" value="create">
+            <div class="col-md-3">
+                <label class="form-label">用户名（英文数字）</label>
+                <input type="text" class="form-control" name="username" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">姓名（比如「妈」）</label>
+                <input type="text" class="form-control" name="real_name">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">密码（留空自动生成）</label>
+                <input type="text" class="form-control" name="password" placeholder="留空自动生成">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">设备名</label>
+                <input type="text" class="form-control" name="device" value="app">
+            </div>
+            <div class="col-12">
+                <label class="form-check-label"><input type="checkbox" name="is_admin" value="1" class="form-check-input"> 设为管理员</label>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">建用户并发令牌</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-secondary text-white">用户（发令牌 / 编辑 / 删除）</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover mb-0">
+                <thead class="table-light">
+                    <tr><th>ID</th><th>用户名</th><th>姓名</th><th>管理员</th><th>操作</th></tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>{{ u.id }}</td>
+                        <td>{{ u.username }}</td>
+                        <td>{{ u.real_name or '' }}</td>
+                        <td>{{ '✅' if u.is_admin else '❌' }}</td>
+                        <td>
+                            <form method="post" style="display:inline" onsubmit="return confirm('给「{{ u.real_name or u.username }}」发一个新令牌？多一台手机用；旧令牌还能用。')">
+                                <input type="hidden" name="action" value="mint">
+                                <input type="hidden" name="user_id" value="{{ u.id }}">
+                                <input type="hidden" name="device" value="app">
+                                <button type="submit" class="btn btn-sm btn-info">发令牌</button>
+                            </form>
+                            <a href="{{ url_for('admin_edit_user', user_id=u.id) }}" class="btn btn-sm btn-warning">编辑</a>
+                            <form method="post" action="{{ url_for('admin_delete_user', user_id=u.id) }}" style="display:inline" onsubmit="return confirm('删除用户会同时删除其所有健康记录和令牌，确定吗？')">
+                                <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-dark text-white">现有令牌</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-striped mb-2">
+                <thead class="table-light">
+                    <tr><th>#</th><th>用户</th><th>设备</th><th>最后使用</th><th>状态</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for r in rows %}
+                    <tr>
+                        <td>{{ r.id }}</td>
+                        <td>{{ r.user }}</td>
+                        <td>{{ r.device }}</td>
+                        <td>{{ r.last }}</td>
+                        <td class="{{ 'text-danger' if r.revoked else '' }}">{{ '已吊销' if r.revoked else '有效' }}</td>
+                        <td>
+                            {% if not r.revoked %}
+                            <form method="post" onsubmit="return confirm('确定吊销这一串？吊销后那台手机要重新填令牌。')">
+                                <input type="hidden" name="action" value="revoke">
+                                <input type="hidden" name="token" value="{{ r.token }}">
+                                <button type="submit" class="btn btn-sm btn-danger">吊销</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer form-text">只显示令牌前 12 位，完整的请生成时复制走。</div>
+</div>
+{% endblock %}

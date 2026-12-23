@@ -1,0 +1,105 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<div class="card">
+    <div class="card-header bg-info text-white">{{ title }}</div>
+    <div class="card-body">
+        <div class="mb-4 p-3" style="background:#f2f7f5;border:1px dashed #b8cfc7;border-radius:10px">
+            <label class="form-label mb-1">📋 粘贴微信扫药盒出来那页（可选）</label>
+            <div class="form-text mb-2">把扫出来的文字整段粘进来，点「自动填入」——药名/规格/剂型/生产单位/批准文号能对上的会自己填好，剩下的再手工补。</div>
+            <textarea class="form-control" id="scanText" rows="4" placeholder="例：&#10;以岭（连花清瘟胶囊）&#10;规格 每粒装0.35g&#10;剂型 胶囊剂&#10;生产单位 石家庄以岭药业股份有限公司"></textarea>
+            <button type="button" class="btn btn-outline-success mt-2" onclick="parseScanText()">自动填入</button>
+            <span id="scanMsg" class="ms-2 small text-muted"></span>
+        </div>
+        <form method="POST">
+            <div class="mb-3">
+                <label for="name" class="form-label">药品名称 <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="name" name="name" value="{{ medicine.name if medicine else '' }}" required>
+                <div class="form-text">必填。有品牌一起写上，如「以岭 连花清瘟胶囊」</div>
+                <div id="dupHint" class="form-text" style="margin-top:4px"></div>
+            </div>
+            <div class="mb-3">
+                <label for="spec" class="form-label">规格</label>
+                <input type="text" class="form-control" id="spec" name="spec" value="{{ medicine.spec or '' if medicine else '' }}" placeholder="如 每粒装0.35g">
+            </div>
+            <div class="mb-3">
+                <label for="dosage_form" class="form-label">剂型</label>
+                <input type="text" class="form-control" id="dosage_form" name="dosage_form" value="{{ medicine.dosage_form or '' if medicine else '' }}" placeholder="如 胶囊剂">
+            </div>
+            <div class="mb-3">
+                <label for="manufacturer" class="form-label">生产单位</label>
+                <input type="text" class="form-control" id="manufacturer" name="manufacturer" value="{{ medicine.manufacturer or '' if medicine else '' }}" placeholder="如 石家庄以岭药业股份有限公司">
+            </div>
+            <div class="mb-3">
+                <label for="approval" class="form-label">批准文号</label>
+                <input type="text" class="form-control" id="approval" name="approval" value="{{ medicine.approval or '' if medicine else '' }}" placeholder="如 国药准字Z20040063">
+            </div>
+            <div class="form-text mb-3">除了药品名称，其余四项都可以空着（自配药、没药盒的也能记）。</div>
+            <button type="submit" class="btn btn-success">保存</button>
+            <a href="{{ url_for('admin_medicines') }}" class="btn btn-secondary">取消</a>
+        </form>
+    </div>
+</div>
+<script>
+var EXISTING = {{ existing|tojson }};
+var MED_ID = {{ med_id or 0 }};
+function checkDup() {
+    var name = (document.getElementById('name').value || '').trim();
+    var spec = (document.getElementById('spec').value || '').trim();
+    var box = document.getElementById('dupHint');
+    if (!box) return;
+    if (!name) { box.innerHTML = ''; return; }
+    var same = [];
+    for (var i = 0; i < EXISTING.length; i++) {
+        var e = EXISTING[i];
+        if (e.id === MED_ID) continue;
+        if (e.name === name) same.push(e);
+    }
+    if (!same.length) { box.innerHTML = ''; return; }
+    var html = '<span class="text-danger fw-bold">⚠ 库里已有同名药：</span>';
+    var sameDup = false;
+    for (var j = 0; j < same.length; j++) {
+        var s0 = (same[j].spec || '');
+        if (s0 === spec) sameDup = true;
+        html += '<div>' + same[j].name + (s0 ? '（' + s0 + '）' : '（没填规格）') + '</div>';
+    }
+    html += sameDup ? '<div class="text-danger fw-bold">同名同规格已经有一条了，保存会被拒——要补的是别的规格就把「规格」写清楚。</div>'
+                    : '<div>同名不同规格可以各存一条：把「规格」写清楚再保存。</div>';
+    box.innerHTML = html;
+}
+document.addEventListener('DOMContentLoaded', function () {
+    var n = document.getElementById('name'), s = document.getElementById('spec');
+    if (n) n.addEventListener('input', checkDup);
+    if (s) s.addEventListener('input', checkDup);
+    checkDup();
+});
+function parseScanText() {
+    var raw = (document.getElementById('scanText').value || '').trim();
+    var msg = document.getElementById('scanMsg');
+    if (!raw) { msg.textContent = '先粘点东西进来'; return; }
+    var lines = raw.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length; });
+    var name = '', spec = '', form = '', manu = '', appr = '';
+    lines.forEach(function (line) {
+        var t = line.replace(/[:：]/g, ' ').replace(/\s+/g, ' ').trim();
+        var m;
+        if (/^规格/.test(t)) { spec = t.replace(/^规格\s*/, ''); return; }
+        if (/^剂型/.test(t)) { form = t.replace(/^剂型\s*/, ''); return; }
+        if (/^(生产单位|生产企业|生产厂家|厂家)/.test(t)) { manu = t.replace(/^(生产单位|生产企业|生产厂家|厂家)\s*/, ''); return; }
+        if (/^批准文号/.test(t)) { appr = t.replace(/^批准文号\s*/, ''); return; }
+        if (!name && !/^(药品追溯码|追溯码|信息查询|前往小程序)/.test(t)) name = t;
+    });
+    if (!appr) { m = raw.match(/(国药准字[A-Za-z]?\s?\d+|进口药品注册证号\s?\S+|医药产品注册证号\s?\S+)/); if (m) appr = m[1].replace(/\s/g, ''); }
+    if (!spec) { m = raw.match(/规格\s*[：:]?\s*(\S+)/); if (m) spec = m[1]; }
+    if (!form) { m = raw.match(/剂型\s*[：:]?\s*(\S+)/); if (m) form = m[1]; }
+    if (!manu) { m = raw.match(/(?:生产单位|生产企业|生产厂家|厂家)\s*[：:]?\s*(.+)/); if (m) manu = m[1].trim(); }
+    if (name) document.getElementById('name').value = name;
+    if (spec) document.getElementById('spec').value = spec;
+    if (form) document.getElementById('dosage_form').value = form;
+    if (manu) document.getElementById('manufacturer').value = manu;
+    if (appr) document.getElementById('approval').value = appr;
+    var got = [name && '药名', spec && '规格', form && '剂型', manu && '生产单位', appr && '批准文号'].filter(Boolean);
+    msg.textContent = got.length ? ('已填：' + got.join('、')) : '没认出来，只好手工填';
+    checkDup();
+}
+</script>
+{% endblock %}

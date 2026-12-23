@@ -1,0 +1,25 @@
+{% extends "admin_base.html" %}
+
+{% block admin_content %}
+<div class="card">
+    <div class="card-header bg-info text-white">{{ title }}</div>
+    <div class="card-body">
+        <form method="POST">
+            <div class="mb-3">
+                <label for="username" class="form-label">用户名</label>
+                <input type="text" class="form-control" id="username" name="username" value="{{ user.username if user else '' }}" {% if user %}readonly{% endif %} required>
+            </div>
+            <div class="mb-3">
+                <label for="real_name" class="form-label">真实姓名</label>
+                <input type="text" class="form-control" id="real_name" name="real_name" value="{{ user.real_name or '' }}">
+            </div>
+            <div class="mb-3">
+                <label for="new_password" class="form-label">{% if user %}新密码（留空则不修改）{% else %}密码{% endif %}</label>
+                <input type="password" class="form-control" id="password_input" name="{% if user %}new_password{% else %}password{% endif %}" {% if not user %}required{% endif %}>
+            </div>
+            <button type="submit" class="btn btn-success">保存</button>
+            <a href="{{ url_for('admin_users') }}" class="btn btn-secondary">取消</a>
+        </form>
+    </div>
+</div>
+{% endblock %}
